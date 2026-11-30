@@ -472,7 +472,7 @@ async function editarImovel(req, res) {
 }
 
 /**
- * @author Ian
+ * @author Davi Oliveira Ferreira Santos
  *
  * Lista imóveis e pesquisa pela matrícula, nome do proprietário, bairro ou cidade.
  * O parâmetro opcional `req.query.q` contém o texto digitado na tela de pesquisa;
