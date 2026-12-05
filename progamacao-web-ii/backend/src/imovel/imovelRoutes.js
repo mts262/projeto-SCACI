@@ -2,7 +2,8 @@ import express from "express";
 import {
   editarImovel,
   pesquisarImovel,
-  buscarImovelPorID
+  buscarImovelPorID,
+  excluirImovel,
 } from "./imovelController.js";
 import { uploadArquivosImovel } from "../middlewares/upload.js";
 
@@ -36,5 +37,8 @@ router.get("/imovel/:id_imovel", buscarImovelPorID);
 
 // Editar imóvel por ID
 router.put("/imovel/:id_imovel", receberArquivosImovel, editarImovel);
+
+// Excluir um imóvel por ID
+router.delete("/imovel/:id_imovel", excluirImovel);
 
 export default router;

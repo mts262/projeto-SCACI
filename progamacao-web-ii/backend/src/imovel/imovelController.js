@@ -472,7 +472,7 @@ async function editarImovel(req, res) {
 }
 
 /**
- * @author Davi Oliveira Ferreira Santos
+ * @author Ian
  *
  * Lista imóveis e pesquisa pela matrícula, nome do proprietário, bairro ou cidade.
  * O parâmetro opcional `req.query.q` contém o texto digitado na tela de pesquisa;
@@ -533,4 +533,67 @@ async function pesquisarImovel(req, res) {
     }
 }
 
-export { buscarImovelPorID, editarImovel, pesquisarImovel };
+/**
+ * @author Davi Oliveira Ferreira Santos
+ * Exclui um imóvel pelo ID, removendo subtabelas vinculadas e arquivos locais
+ * (comprovante de posse e certidão de matrícula) após a exclusão no banco.
+ *
+ * @param {Object} req - Objeto de requisição do Express (espera `req.params.id_imovel` ou `req.params.id`).
+ * @param {Object} res - Objeto de resposta do Express.
+ * @returns {Promise<Object>} Retorna `{ mensagem }` em caso de sucesso ou erro 400/404/409/500.
+ */
+async function excluirImovel(req, res) {
+    const id = obterIdNumerico(req.params.id_imovel ?? req.params.id);
+    if (id === null) {
+        return res.status(400).json({ erro: "O ID fornecido deve ser um número válido." });
+    }
+
+    try {
+        const imovelExistente = await prisma.imovel.findUnique({
+            where: { id_imovel: id },
+            select: {
+                id_imovel: true,
+                url_comprovante_posse: true,
+                url_certidao_matricula: true
+            }
+        });
+
+        if (!imovelExistente) {
+            return res.status(404).json({ erro: "Imóvel não encontrado!" });
+        }
+
+        await prisma.$transaction(async (tx) => {
+            await tx.casa_ape.deleteMany({ where: { id_imovel: id } });
+            await tx.terreno.deleteMany({ where: { id_imovel: id } });
+            await tx.imovel.delete({ where: { id_imovel: id } });
+        });
+
+        const caminhosArquivos = [
+            caminhoArquivoPorUrl(imovelExistente.url_comprovante_posse),
+            caminhoArquivoPorUrl(imovelExistente.url_certidao_matricula)
+        ]
+            .filter(Boolean)
+            .map((caminho) => ({ path: caminho }));
+
+        await removerArquivos(caminhosArquivos);
+
+        return res.status(200).json({ mensagem: "Imóvel excluído com sucesso!" });
+    } catch (erro) {
+        if (erro.code === "P2025") {
+            return res.status(404).json({ erro: "Imóvel não encontrado!" });
+        }
+        if (erro.code === "P2003") {
+            return res.status(409).json({
+                erro: "Não é possível excluir o imóvel pois existem registros vinculados a ele."
+            });
+        }
+
+        console.error("Erro ao excluir imóvel:", erro);
+        return res.status(500).json({
+            erro: "Não foi possível excluir o imóvel.",
+            detalhes: erro.message
+        });
+    }
+}
+
+export { buscarImovelPorID, editarImovel, pesquisarImovel, excluirImovel };
