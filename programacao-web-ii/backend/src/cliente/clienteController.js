@@ -435,10 +435,11 @@ async function editarCliente(req, res) {
  * 
  * @param {Object} cliente - o clinete que será excluído
  */
+
 function excluirArquivosCliente(cliente) {
     if (cliente.url_comprovante_residencia) {
         const nomeArquivo = path.basename(
-            new URL(cliente.url_comprovante_residencia).pathname
+            cliente.url_comprovante_residencia
         );
 
         const caminho = path.join(
@@ -455,7 +456,7 @@ function excluirArquivosCliente(cliente) {
     for (const conjuge of cliente.conjuge) {
         if (conjuge.url_comprovante_uniao) {
             const nomeArquivo = path.basename(
-                new URL(conjuge.url_comprovante_uniao).pathname
+                conjuge.url_comprovante_uniao
             );
 
             const caminho = path.join(
@@ -470,6 +471,7 @@ function excluirArquivosCliente(cliente) {
         }
     }
 }
+
 
 /**
  * @author Matheus Pereira Rodrigues
@@ -512,6 +514,12 @@ async function excluirCliente(req, res) {
         return res.status(200).json({ mensagem: 'Cliente excluído com sucesso!' });
 
     } catch (error) {
+        if (error.code === 'P2003') {
+            return res.status(409).json({
+                erro: 'Não é possível excluir este cliente, pois existem registros vinculados a ele em outras partes do sistema.'
+            });
+        }
+
         console.error("Erro ao excluir cliente:", error);
 
     return res.status(500).json({

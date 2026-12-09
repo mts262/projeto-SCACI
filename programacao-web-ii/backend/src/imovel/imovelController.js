@@ -582,9 +582,10 @@ async function excluirImovel(req, res) {
         if (erro.code === "P2025") {
             return res.status(404).json({ erro: "Imóvel não encontrado!" });
         }
-        if (erro.code === "P2003") {
+
+        if (erro.code === 'P2003') {
             return res.status(409).json({
-                erro: "Não é possível excluir o imóvel pois existem registros vinculados a ele."
+                erro: 'Não é possível excluir este imóvel, pois existem registros vinculados a ele em outras partes do sistema.'
             });
         }
 

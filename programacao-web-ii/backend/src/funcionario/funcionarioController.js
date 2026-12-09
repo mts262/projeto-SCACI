@@ -297,6 +297,12 @@ async function excluirFuncionario(req, res) {
         return res.status(200).json({ mensagem: 'Funcionário excluído com sucesso!' });
 
     } catch (error) {
+        if (error.code === 'P2003') {
+            return res.status(409).json({
+                erro: 'Não é possível excluir este funcionário, pois existem registros vinculados a ele em outras partes do sistema.'
+            });
+        }
+
         console.error("Erro ao excluir funcionário:", error);
 
     return res.status(500).json({

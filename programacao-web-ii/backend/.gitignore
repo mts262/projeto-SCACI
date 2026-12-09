@@ -3,4 +3,8 @@ node_modules
 .env
 
 /src/generated/prisma
-uploads/
+# Arquivos enviados pelos usuários (não vão para o repositório)
+uploads/*
+!uploads/*/
+uploads/*/*
+!uploads/*/.gitkeep

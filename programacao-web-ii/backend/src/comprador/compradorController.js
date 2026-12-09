@@ -226,6 +226,12 @@ async function excluirComprador(req, res) {
         return res.status(200).json({ mensagem: 'Comprador excluído com sucesso!' });
 
     } catch (error) {
+        if (error.code === 'P2003') {
+            return res.status(409).json({
+                erro: 'Não é possível excluir este comprador, pois existem registros vinculados a ele em outras partes do sistema.'
+            });
+        }
+
         console.error("Erro ao excluir comprador:", error);
 
         return res.status(500).json({
