@@ -3,6 +3,25 @@ import { unlink } from "node:fs/promises";
 
 const URL_BASE_UPLOADS = "http://localhost:3000/uploads/";
 
+const relacoesEdicao = {
+    casa_ape: true,
+    terreno: true,
+    proprietario: {
+        include: { cliente: { select: { nome: true, cpf_cnpj: true } } }
+    }
+};
+
+// Mantém o mesmo contrato na consulta e após salvar a edição.
+function apresentarImovel(imovel) {
+    return {
+        ...imovel,
+        nome_proprietario: imovel.proprietario?.cliente?.nome ?? null,
+        cpf_cnpj_proprietario: imovel.proprietario?.cliente?.cpf_cnpj ?? null,
+        prazo_venda: imovel.proprietario?.prazo_venda ?? null,
+        observacao_proprietario: imovel.proprietario?.observacao ?? null
+    };
+}
+
 /**
  * @author Ian
  *
@@ -308,35 +327,14 @@ async function buscarImovelPorID(req, res) {
     try {
         const imovel = await prisma.imovel.findUnique({
             where: { id_imovel: id },
-            include: {
-                casa_ape: true,
-                terreno: true,
-                proprietario: {
-                    include: {
-                        cliente: {
-                            select: {
-                                nome: true,
-                                cpf_cnpj: true
-                            }
-                        }
-                    }
-                }
-            }
+            include: relacoesEdicao
         });
 
         if (!imovel) {
             return res.status(404).json({ erro: "Imóvel não encontrado!" });
         }
 
-        return res.status(200).json({
-            imovel: {
-                ...imovel,
-                nome_proprietario: imovel.proprietario?.cliente?.nome ?? null,
-                cpf_cnpj_proprietario: imovel.proprietario?.cliente?.cpf_cnpj ?? null,
-                prazo_venda: imovel.proprietario?.prazo_venda ?? null,
-                observacao_proprietario: imovel.proprietario?.observacao ?? null
-            }
-        });
+        return res.status(200).json({ imovel: apresentarImovel(imovel) });
     } catch (erro) {
         console.error("Erro ao buscar imóvel por ID:", erro);
         return res.status(500).json({
@@ -432,7 +430,7 @@ async function editarImovel(req, res) {
 
             return tx.imovel.findUnique({
                 where: { id_imovel: id },
-                include: { casa_ape: true, terreno: true, proprietario: true }
+                include: relacoesEdicao
             });
         });
         atualizado = true;
@@ -447,7 +445,7 @@ async function editarImovel(req, res) {
         }
         await removerArquivos(caminhosAntigos.filter(Boolean).map((caminho) => ({ path: caminho })));
 
-        return res.status(200).json({ imovel });
+        return res.status(200).json({ imovel: apresentarImovel(imovel) });
     } catch (erro) {
         if (erro.code === "P2002") {
             return res.status(409).json({ erro: "Já existe outro imóvel cadastrado com essa matrícula." });
