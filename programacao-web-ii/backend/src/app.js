@@ -27,7 +27,7 @@ app.get("/", (req, res) => {
 app.use(express.static(frontendPath));
 
 // Serve os arquivos enviados (comprovantes e certidões) para o navegador
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
 
 app.use(clienteRoutes);
 app.use(corretorRoutes);

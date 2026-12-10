@@ -4,7 +4,7 @@ import fs from "node:fs";
 
 const URL_BASE_UPLOADS = "http://localhost:3000/uploads/";
 
-const TIPOS_IMOVEL = ["casa_ape", "terreno"]; // CONFIRME: valores do enum imovel_tipo_imovel
+const TIPOS_IMOVEL = ["casa_ape", "terreno"]; 
 
 // ---------- Helpers de conversão (no multipart, tudo chega como texto) ----------
 
