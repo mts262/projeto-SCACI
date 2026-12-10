@@ -140,9 +140,9 @@ CREATE TABLE conjuge (
 );
 
 CREATE TABLE Casa_Ape (
-    valor_iptu_anual DECIMAL(6,2) UNSIGNED NOT NULL,
+    valor_iptu_anual DECIMAL(10,2) UNSIGNED NOT NULL,
     data_ultimo_iptu DATE NOT NULL,
-    valor_condominio DECIMAL(6,2) UNSIGNED,
+    valor_condominio DECIMAL(10,2) UNSIGNED,
     id_imovel INTEGER UNSIGNED PRIMARY KEY
 );
 

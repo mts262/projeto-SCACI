@@ -7,7 +7,7 @@ const diretoriosUpload = {
     comprovante_uniao: "uploads/comprovantes-uniao/",
     comprovante_renda: "uploads/comprovantes-renda/",
     comprovante_posse: "uploads/comprovantes-posse/",
-    certidao_matricula: "uploads/certidoes-matricula/"
+    certidao_matricula: "uploads/comprovantes-matricula/"
 };
 
 // Configura como e onde salvar os arquivos no disco local

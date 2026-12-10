@@ -25,9 +25,9 @@ model agenda_visita {
 }
 
 model casa_ape {
-  valor_iptu_anual Decimal  @db.Decimal(6, 2)
+  valor_iptu_anual Decimal  @db.Decimal(10, 2)
   data_ultimo_iptu DateTime @db.Date
-  valor_condominio Decimal? @db.Decimal(6, 2)
+  valor_condominio Decimal? @db.Decimal(10, 2)
   id_imovel        Int      @id @db.UnsignedInt
   imovel           imovel   @relation(fields: [id_imovel], references: [id_imovel], onDelete: Cascade, onUpdate: NoAction, map: "FK_Casa_Ape_2")
 }

@@ -1,7 +1,311 @@
 import prisma from "../database.js";
 import { unlink } from "node:fs/promises";
+import fs from "node:fs";
 
 const URL_BASE_UPLOADS = "http://localhost:3000/uploads/";
+
+const TIPOS_IMOVEL = ["casa_ape", "terreno"]; // CONFIRME: valores do enum imovel_tipo_imovel
+
+// ---------- Helpers de conversão (no multipart, tudo chega como texto) ----------
+
+const texto = (valor) => {
+    const t = String(valor ?? "").trim();
+    return t === "" ? null : t;
+};
+
+// Devolve null se vazio, NaN se não for número
+const numero = (valor) => {
+    const t = texto(valor);
+    return t === null ? null : Number(t);
+};
+
+// Devolve null se vazio; evita problema de fuso horário
+const data = (valor) => {
+    const t = texto(valor);
+    return t === null ? null : new Date(`${t}T00:00:00.000Z`);
+};
+
+/**
+ * @author Matheus Pereira Rodrigues
+ * 
+ * Remove os arquivos enviados quando o cadastro não é concluído.
+ * Ignora arquivos que já não existem, para não gerar um segundo erro.
+ *
+ * @param {Object} arquivos - Arquivos recebidos pelo Multer (req.files).
+ * @returns {void}
+ */
+function excluirArquivosImovel(arquivos) {
+    for (const campo of ["comprovante_posse", "certidao_matricula"]) {
+        const arquivo = arquivos?.[campo]?.[0];
+
+        if (arquivo && fs.existsSync(arquivo.path)) {
+            fs.unlinkSync(arquivo.path);
+        }
+    }
+}
+
+/**
+ * @author Matheus Pereira Rodrigues
+ * 
+ * Verifica se os campos obrigatórios (NOT NULL) do imóvel foram preenchidos.
+ *
+ * @param {Object} dados - Dados recebidos no corpo da requisição.
+ * @param {Object} arquivos - Arquivos recebidos pelo Multer.
+ * @returns {Array<string>} Nomes dos campos obrigatórios que não foram preenchidos.
+ */
+function verificarDadosImovel(dados, arquivos) {
+    const obrigatorios = [
+        "id_proprietario",
+        "tipo_imovel",
+        "matricula_imovel",
+        "inscricao_iptu",
+        "situacao_legal",
+        "valor_venda",
+        "cep",
+        "logradouro",
+        "numero",
+        "bairro",
+        "cidade",
+        "uf"
+    ];
+
+    // Campos obrigatórios do tipo específico
+    if (dados.tipo_imovel === "terreno") {
+        obrigatorios.push("zona", "tipo_terreno");
+    }
+
+    if (dados.tipo_imovel === "casa_ape") {
+        obrigatorios.push("valor_iptu_anual", "data_ultimo_iptu");
+    }
+
+    const faltando = obrigatorios.filter((campo) => texto(dados[campo]) === null);
+
+    if (!arquivos?.comprovante_posse?.[0]) {
+        faltando.push("comprovante_posse");
+    }
+
+    if (!arquivos?.certidao_matricula?.[0]) {
+        faltando.push("certidao_matricula");
+    }
+
+    return faltando;
+}
+
+/**
+ * 
+ * @author Matheus Pereira Rodrigues
+ * 
+ * Valida o formato e os limites dos campos.
+ *
+ * @param {Object} dados - Dados recebidos no corpo da requisição.
+ * @returns {Array<string>} Mensagens de erro encontradas (vazio se tudo estiver certo).
+ */
+function validarFormatoImovel(dados) {
+    const erros = [];
+
+    if (!TIPOS_IMOVEL.includes(dados.tipo_imovel)) {
+        erros.push("Tipo de imóvel inválido.");
+    }
+
+    if (dados.tipo_imovel === "terreno") {
+    if (!["rural", "urbana"].includes(dados.zona)) erros.push("Zona do terreno inválida.");
+    if (!["rural", "loteamento"].includes(dados.tipo_terreno)) erros.push("Tipo de terreno inválido.");
+}
+
+    if (texto(dados.matricula_imovel).length > 30) erros.push("Matrícula deve ter no máximo 30 caracteres.");
+    if (texto(dados.inscricao_iptu).length > 20) erros.push("Inscrição do IPTU deve ter no máximo 20 caracteres.");
+    if (texto(dados.situacao_legal).length > 50) erros.push("Situação legal deve ter no máximo 50 caracteres.");
+
+    if (!/^\d{8}$/.test(String(dados.cep).replace(/\D/g, ""))) erros.push("CEP deve ter 8 dígitos.");
+    if (!/^[A-Za-z]{2}$/.test(texto(dados.uf))) erros.push("UF inválida.");
+
+    // Valores em dinheiro (colunas DECIMAL(10,2))
+    const LIMITE = 99999999.99;
+    const venda = numero(dados.valor_venda);
+    const minimo = numero(dados.valor_minimo_venda);
+    const cotacao = numero(dados.cotacao_imovel);
+    const area = numero(dados.area_total);
+
+    if (!Number.isFinite(venda) || venda <= 0 || venda > LIMITE) {
+        erros.push("Valor de venda inválido.");
+    }
+    if (minimo !== null && (!Number.isFinite(minimo) || minimo <= 0 || minimo > LIMITE)) {
+        erros.push("Valor mínimo de venda inválido.");
+    }
+    if (Number.isFinite(venda) && Number.isFinite(minimo) && minimo !== null && minimo > venda) {
+        erros.push("O valor mínimo não pode ser maior que o valor de venda.");
+    }
+    if (cotacao !== null && (!Number.isFinite(cotacao) || cotacao <= 0 || cotacao > LIMITE)) {
+        erros.push("Cotação inválida.");
+    }
+    if (area !== null && (!Number.isFinite(area) || area <= 0 || area > 9999999.99)) {
+        erros.push("Área total inválida.");
+    }
+
+    // Datas
+    for (const campo of ["data_disponibilidade", "prazo_venda", "data_ultimo_iptu"]) {
+        const d = data(dados[campo]);
+        if (d !== null && Number.isNaN(d.getTime())) erros.push(`Data inválida em ${campo}.`);
+    }
+
+    // IPTU anual e condomínio aceitam zero
+    for (const campo of ["valor_iptu_anual", "valor_condominio"]) {
+        const n = numero(dados[campo]);
+        if (n !== null && (!Number.isFinite(n) || n < 0)) erros.push(`Valor inválido em ${campo}.`);
+    }
+
+    return erros;
+}
+
+/**
+ * @author Matheus Pereira Rodrigues
+ * 
+ * Cadastra um novo imóvel, o proprietário (se ainda não for proprietário)
+ * e o registro do tipo específico (terreno ou casa/apartamento)
+ * em uma única transação.
+ *
+ * @param {Object} req - Objeto de requisição do Express (espera `req.body` e `req.files`).
+ * @param {Object} res - Objeto de resposta do Express.
+ * @returns {Promise<Object>} Retorna o status HTTP e os dados do imóvel criado.
+ */
+async function cadastrarImovel(req, res) {
+    const dados = req.body ?? {};
+    const arquivos = req.files;
+
+    const faltando = verificarDadosImovel(dados, arquivos);
+
+    if (faltando.length > 0) {
+        excluirArquivosImovel(arquivos);
+        return res.status(400).json({ erro: `Preencha todos os campos obrigatórios! (${faltando.join(", ")})` });
+    }
+
+    const errosFormato = validarFormatoImovel(dados);
+
+    if (errosFormato.length > 0) {
+        excluirArquivosImovel(arquivos);
+        return res.status(400).json({ erro: errosFormato.join(" ") });
+    }
+
+    try {
+        const idProprietario = Number(dados.id_proprietario);
+        const matricula = texto(dados.matricula_imovel);
+
+        // Valida se o cliente proprietário existe
+        const cliente = await prisma.cliente.findUnique({
+            where: { id_cliente: idProprietario }
+        });
+
+        if (!cliente) {
+            excluirArquivosImovel(arquivos);
+            return res.status(404).json({ erro: "Cliente proprietário não encontrado!" });
+        }
+
+        // Valida matrícula duplicada
+        const imovelExistente = await prisma.imovel.findUnique({
+            where: { matricula_imovel: matricula }
+        });
+
+        if (imovelExistente) {
+            excluirArquivosImovel(arquivos);
+            return res.status(409).json({ erro: "Existe um imóvel cadastrado com esses dados!" });
+        }
+
+        // URLs dos arquivos salvos pelo Multer
+        const posse = arquivos.comprovante_posse[0];
+        const matriculaDoc = arquivos.certidao_matricula[0];
+
+        const urlPosse = `http://localhost:3000/uploads/comprovantes-posse/${posse.filename}`;
+        const urlMatricula = `http://localhost:3000/uploads/comprovantes-matricula/${matriculaDoc.filename}`;
+
+        const resultado = await prisma.$transaction(async (tx) => {
+
+            // 1. Proprietário: cria só se esse cliente ainda não for proprietário
+            // (se já for, mantém os dados que ele já tem)
+            const proprietarioExistente = await tx.proprietario.findUnique({
+                where: { id_cliente: idProprietario }
+            });
+
+            if (!proprietarioExistente) {
+                await tx.proprietario.create({
+                    data: {
+                        id_cliente: idProprietario,
+                        prazo_venda: data(dados.prazo_venda),                       
+                        observacao: texto(dados.observacao_proprietario)            
+                    }
+                });
+            }
+
+            // 2. Imóvel
+            const imovel = await tx.imovel.create({
+                data: {
+                    tipo_imovel: dados.tipo_imovel,
+                    matricula_imovel: matricula,
+                    inscricao_iptu: texto(dados.inscricao_iptu),
+                    situacao_legal: texto(dados.situacao_legal),
+                    descricao_imovel: texto(dados.descricao_imovel),
+                    area_total: numero(dados.area_total),
+                    data_disponibilidade: data(dados.data_disponibilidade),
+                    valor_venda: numero(dados.valor_venda),
+                    valor_minimo_venda: numero(dados.valor_minimo_venda),
+                    cotacao_imovel: numero(dados.cotacao_imovel),
+                    observacao: texto(dados.observacao),
+                    url_comprovante_posse: urlPosse,
+                    url_certidao_matricula: urlMatricula,
+                    cep: String(dados.cep).replace(/\D/g, ""),
+                    logradouro: texto(dados.logradouro),
+                    numero: texto(dados.numero),
+                    complemento: texto(dados.complemento),
+                    bairro: texto(dados.bairro),
+                    cidade: texto(dados.cidade),
+                    uf: texto(dados.uf).toUpperCase(),
+                    id_proprietario: idProprietario
+                }
+            });
+
+            // 3. Registro do tipo específico
+            // CONFIRME: nomes das tabelas e das colunas
+            if (dados.tipo_imovel === "terreno") {
+                await tx.terreno.create({
+                    data: {
+                        id_imovel: imovel.id_imovel,
+                        zona: texto(dados.zona),
+                        tipo_terreno: texto(dados.tipo_terreno)
+                    }
+                });
+            } else {
+                await tx.casa_ape.create({
+                    data: {
+                        id_imovel: imovel.id_imovel,
+                        valor_iptu_anual: numero(dados.valor_iptu_anual),
+                        data_ultimo_iptu: data(dados.data_ultimo_iptu),
+                        valor_condominio: numero(dados.valor_condominio)
+                    }
+                });
+            }
+
+            return await tx.imovel.findUnique({
+                where: { id_imovel: imovel.id_imovel },
+                include: {
+                    proprietario: true,
+                    casa_ape: true,
+                    terreno: true
+                }
+            });
+        });
+
+        return res.status(201).json({ imovel: resultado });
+
+    } catch (error) {
+        excluirArquivosImovel(arquivos);
+
+        // Duas requisições simultâneas com a mesma matrícula: o banco barra a segunda
+        if (error.code === "P2002") {
+            return res.status(409).json({ erro: "Existe um imóvel cadastrado com esses dados!" });
+        }
+
+        return res.status(500).json({ erro: "Erro ao inserir no banco", detalhes: error.message });
+    }
+}
 
 /**
  * @author Ian
@@ -597,4 +901,4 @@ async function excluirImovel(req, res) {
     }
 }
 
-export { buscarImovelPorID, editarImovel, pesquisarImovel, excluirImovel };
+export { cadastrarImovel, buscarImovelPorID, editarImovel, pesquisarImovel, excluirImovel };

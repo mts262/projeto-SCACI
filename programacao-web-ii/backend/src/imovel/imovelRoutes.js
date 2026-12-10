@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  cadastrarImovel,
   editarImovel,
   pesquisarImovel,
   buscarImovelPorID,
@@ -28,6 +29,9 @@ function receberArquivosImovel(req, res, next) {
     return res.status(500).json({ erro: "Não foi possível receber os arquivos do imóvel." });
   });
 }
+
+// Cadastrar novo imóvel
+router.post("/imovel", receberArquivosImovel, cadastrarImovel);
 
 // Listar / Pesquisar todos os imóveis
 router.get("/imoveis", pesquisarImovel);
