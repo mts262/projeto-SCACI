@@ -27,7 +27,7 @@ app.get("/", (req, res) => {
 app.use(express.static(frontendPath));
 
 // Serve os arquivos enviados (comprovantes e certidões) para o navegador
-app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.use(clienteRoutes);
 app.use(corretorRoutes);
@@ -35,8 +35,7 @@ app.use(funcionarioRoutes);
 app.use(compradorRoutes);
 app.use(imovelRoutes);
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  app.listen(3000, async () => {
+app.listen(3000, async () => {
     console.log("Servidor rodando na porta 3000");
 
     try {
@@ -45,7 +44,4 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     } catch (error) {
         console.error("Erro ao acessar o banco:", error);
     }
-  });
-}
-
-export default app;
+});

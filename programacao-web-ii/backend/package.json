@@ -4,8 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "node src/app.js",
-    "test:imovel": "node --test testes/imovel.test.js"
+    "dev": "node src/app.js"
   },
   "keywords": [],
   "author": "",

@@ -30,8 +30,6 @@ model casa_ape {
   valor_condominio Decimal? @db.Decimal(6, 2)
   id_imovel        Int      @id @db.UnsignedInt
   imovel           imovel   @relation(fields: [id_imovel], references: [id_imovel], onDelete: Cascade, onUpdate: NoAction, map: "FK_Casa_Ape_2")
-
-  @@map("Casa_Ape")
 }
 
 model comprador {
@@ -143,7 +141,6 @@ model imovel {
   venda                  venda[]
 
   @@index([id_proprietario], map: "FK_Imovel_2")
-  @@map("Imovel")
 }
 
 model proprietario {
@@ -153,8 +150,6 @@ model proprietario {
   imovel      imovel[]
   cliente     cliente   @relation(fields: [id_cliente], references: [id_cliente], onDelete: NoAction, onUpdate: NoAction, map: "FK_Proprietario_2")
   venda       venda[]
-
-  @@map("Proprietario")
 }
 
 model terreno {
@@ -162,8 +157,6 @@ model terreno {
   tipo_terreno terreno_tipo_terreno
   id_imovel    Int                  @id @db.UnsignedInt
   imovel       imovel               @relation(fields: [id_imovel], references: [id_imovel], onDelete: Cascade, onUpdate: NoAction, map: "FK_Terreno_2")
-
-  @@map("Terreno")
 }
 
 model venda {

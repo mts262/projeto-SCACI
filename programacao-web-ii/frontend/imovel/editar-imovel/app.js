@@ -1,18 +1,15 @@
 const form = document.getElementById('property-form');
 const saveStatus = document.getElementById('save-status');
-const saveButton = form.querySelector('[type="submit"]');
-let imovelCarregado = false;
-saveButton.disabled = true;
 
 // Helper para manter apenas dígitos
 const digits = (str) => (str || '').replace(/\D/g, '');
 
 const API = 'http://localhost:3000';
 
-// A pesquisa usa id_imovel; a listagem usa id. Mantém compatibilidade com ambas.
+// Obtém o ID do imóvel pela query string (?id=123) ou sessionStorage
 function obterIdImovel() {
   const params = new URLSearchParams(window.location.search);
-  return params.get('id_imovel') || params.get('id') || sessionStorage.getItem('editarImovelId') || '';
+  return params.get('id') || sessionStorage.getItem('editarImovelId') || '';
 }
 
 const imovelId = obterIdImovel();
@@ -174,8 +171,8 @@ const CAMPOS_DINHEIRO = {
   saleValue:       { max: 99999999.99, rotulo: 'Valor de venda' },
   minSaleValue:    { max: 99999999.99, rotulo: 'Valor mínimo de venda' },
   appraisalValue:  { max: 99999999.99, rotulo: 'Cotação' },
-  valorIptuAnual:  { max: 9999.99, rotulo: 'IPTU anual', permiteZero: true },
-  valorCondominio: { max: 9999.99, rotulo: 'Condomínio', permiteZero: true }
+  valorIptuAnual:  { max: 9999999.99,  rotulo: 'IPTU anual', permiteZero: true },
+  valorCondominio: { max: 999999.99,   rotulo: 'Condomínio', permiteZero: true }
 };
 
 const saleValueInput = document.getElementById('saleValue');
@@ -406,7 +403,6 @@ const TIPOS_ACEITOS = ['application/pdf', 'image/png', 'image/jpeg'];
 const TAMANHO_MAX = 5 * 1024 * 1024; // 5 MB
 
 function validarArquivo(file) {
-  if (file.size === 0) return 'O arquivo enviado está vazio.';
   if (!TIPOS_ACEITOS.includes(file.type)) return 'Selecione um PDF, PNG ou JPG.';
   if (file.size > TAMANHO_MAX) return 'O arquivo deve ter no máximo 5 MB.';
   return '';
@@ -424,10 +420,8 @@ function configurarUpload({ inputId, zoneId, nameId, errorId }) {
   input.required = false;
 
   function definirArquivoExistente(nomeArquivo) {
-    arquivoAtualNome = String(nomeArquivo || '').split('/').pop();
+    arquivoAtualNome = nomeArquivo || '';
     input.value = '';
-    input.required = !arquivoAtualNome;
-    input.setCustomValidity('');
     nome.textContent = arquivoAtualNome
       ? `Arquivo atual: ${arquivoAtualNome} (clique ou arraste para substituir)`
       : textoPadrao;
@@ -545,7 +539,7 @@ function atualizarCamposTipoImovel({ preservarValores = false } = {}) {
   terrenoFields.hidden = !ehTerreno;
   casaApeFields.hidden = !ehCasaApe;
 
-  if (!preservarValores) {
+  if (!presavarValores) {
     if (!ehTerreno) limparGrupo(terrenoFields);
     if (!ehCasaApe) limparGrupo(casaApeFields);
   }
@@ -566,8 +560,8 @@ atualizarCamposTipoImovel();
 // CARREGAR DADOS DO IMÓVEL PARA EDIÇÃO
 // =====================================================
 async function carregarImovel() {
-  if (!/^\d+$/.test(imovelId) || Number(imovelId) < 1 || Number(imovelId) > 4294967295) {
-    saveStatus.textContent = 'Informe um ID de imóvel válido para edição.';
+  if (!imovelId) {
+    saveStatus.textContent = 'ID do imóvel não informado para edição.';
     return;
   }
 
@@ -575,14 +569,13 @@ async function carregarImovel() {
 
   try {
     const resposta = await fetch(`${API}/imovel/${encodeURIComponent(imovelId)}`);
-    const resultado = await resposta.json();
-    if (!resposta.ok) throw new Error(resultado.erro || 'Não foi possível carregar os dados do imóvel.');
+    if (!resposta.ok) throw new Error('Não foi possível carregar os dados do imóvel.');
 
-    const imovel = resultado.imovel ?? resultado;
+    const imovel = await resposta.json();
 
     // Proprietário
     const idProp = imovel.id_proprietario ?? imovel.proprietario?.id_cliente ?? '';
-    const nomeProp = imovel.nome_proprietario ?? imovel.proprietario?.cliente?.nome ?? '';
+    const nomeProp = imovel.nome_proprietario ?? imovel.proprietario?.nome ?? '';
     ownerIdInput.value = idProp ? String(idProp) : '';
     ownerInput.value = nomeProp;
     ownerInput.setCustomValidity('');
@@ -618,24 +611,22 @@ async function carregarImovel() {
 
     // Campos específicos por tipo de imóvel
     if (imovel.tipo_imovel === 'terreno') {
-      form.elements.zona.value = imovel.terreno?.zona || '';
-      form.elements.tipoTerreno.value = imovel.terreno?.tipo_terreno || '';
+      form.elements.zona.value = imovel.zona || '';
+      form.elements.tipoTerreno.value = imovel.tipo_terreno || '';
     } else if (imovel.tipo_imovel === 'casa_ape') {
-      preencherDinheiro(document.getElementById('valorIptuAnual'), imovel.casa_ape?.valor_iptu_anual);
-      ultimoIptu.definirValor(imovel.casa_ape?.data_ultimo_iptu);
-      preencherDinheiro(document.getElementById('valorCondominio'), imovel.casa_ape?.valor_condominio);
+      preencherDinheiro(document.getElementById('valorIptuAnual'), imovel.valor_iptu_anual);
+      ultimoIptu.definirValor(imovel.data_ultimo_iptu);
+      preencherDinheiro(document.getElementById('valorCondominio'), imovel.valor_condominio);
     }
 
     // Documentos já cadastrados
     uploadPosse.definirArquivoExistente(
-      imovel.url_comprovante_posse || ''
+      imovel.comprovante_posse_nome || imovel.comprovante_posse || ''
     );
     uploadMatricula.definirArquivoExistente(
-      imovel.url_certidao_matricula || ''
+      imovel.certidao_matricula_nome || imovel.certidao_matricula || ''
     );
 
-    imovelCarregado = true;
-    saveButton.disabled = false;
     saveStatus.textContent = '';
   } catch (error) {
     console.error('Erro ao carregar imóvel:', error);
@@ -651,7 +642,6 @@ carregarImovel();
 // =====================================================
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (!imovelCarregado || saveButton.disabled) return;
 
   validarProprietario();
   Object.keys(CAMPOS_DINHEIRO).forEach((id) => validarDinheiro(id));
@@ -661,15 +651,9 @@ form.addEventListener('submit', async (e) => {
 
   if (!uploadPosse.input.files[0] && !uploadPosse.temArquivoExistente()) {
     uploadPosse.erro.textContent = 'Anexe o comprovante de posse.';
-    uploadPosse.input.setCustomValidity('Anexe o comprovante de posse.');
-  } else {
-    uploadPosse.input.setCustomValidity('');
   }
   if (!uploadMatricula.input.files[0] && !uploadMatricula.temArquivoExistente()) {
     uploadMatricula.erro.textContent = 'Anexe a certidão de matrícula.';
-    uploadMatricula.input.setCustomValidity('Anexe a certidão de matrícula.');
-  } else {
-    uploadMatricula.input.setCustomValidity('');
   }
 
   if (!form.checkValidity()) {
@@ -757,14 +741,15 @@ form.addEventListener('submit', async (e) => {
       );
     }
 
-    const imovelAtualizado = resultado.imovel;
-    uploadPosse.definirArquivoExistente(imovelAtualizado.url_comprovante_posse);
-    uploadMatricula.definirArquivoExistente(imovelAtualizado.url_certidao_matricula);
     saveStatus.textContent = 'Alterações salvas com sucesso!';
   } catch (error) {
     console.error('Erro na requisição:', error);
     saveStatus.textContent = error.message;
   } finally {
-    button.disabled = !imovelCarregado;
+    button.disabled = false;
+
+    setTimeout(() => {
+      saveStatus.textContent = '';
+    }, 4000);
   }
 });
