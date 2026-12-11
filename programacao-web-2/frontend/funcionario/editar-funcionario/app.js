@@ -1,184 +1,345 @@
-document.addEventListener('DOMContentLoaded', () => {
-  const form = document.querySelector('#funcionario-form');
-  const status = document.querySelector('#save-status');
-  const API_BASE_URL = 'http://localhost:3000';
+const API = 'http://localhost:3000';
 
-  const urlParams = new URLSearchParams(window.location.search);
-  const funcionarioId = urlParams.get('id'); // Lê o ?id=X enviado pela listagem
+const form = document.getElementById('funcionario-form');
+const saveStatus = document.getElementById('save-status');
+const saveButton = document.querySelector('[form="funcionario-form"][type="submit"]');
 
-  let dirty = false;
+const parametros = new URLSearchParams(window.location.search);
 
-  const digits = value => (value ? String(value).replace(/\D/g, '') : '');
+const idFuncionario =
+    parametros.get('id') ||
+    parametros.get('id_funcionario');
 
-  // 1. Função de preenchimento mapeando os dados do banco para os inputs do HTML
-  function preencherFormulario(func) {
-    if (!func) return;
+const cpfInput = document.getElementById('cpf');
+const cpfError = document.getElementById('cpf-error');
 
-    if (form.elements.name) form.elements.name.value = func.nome || '';
-    if (form.elements.cpf) form.elements.cpf.value = func.cpf || '';
-    // Substitui ponto por vírgula para exibição amigável no padrão brasileiro, se necessário
-    if (form.elements.salario) form.elements.salario.value = func.salario !== undefined ? String(func.salario).replace('.', ',') : '';
-    if (form.elements.funcao) form.elements.funcao.value = func.funcao || '';
-    if (form.elements.email) form.elements.email.value = func.email || '';
-    if (form.elements.phone) form.elements.phone.value = func.telefone || '';
+// =====================================================
+// FUNÇÕES AUXILIARES
+// =====================================================
 
-    // Aplica as máscaras visuais após preencher via código
-    if (form.elements.cpf.value) {
-      form.elements.cpf.value = formatCPF(form.elements.cpf.value);
+const digits = (valor) => String(valor || '').replace(/\D/g, '');
+
+function formatarCPF(valor = '') {
+    const d = digits(valor);
+
+    if (d.length !== 11) return valor;
+
+    return d.replace(
+        /(\d{3})(\d{3})(\d{3})(\d{2})/,
+        '$1.$2.$3-$4'
+    );
+}
+
+function formatarTelefone(valor = '') {
+    const d = digits(valor);
+
+    if (d.length === 11) {
+        return d.replace(
+            /(\d{2})(\d{5})(\d{4})/,
+            '($1) $2-$3'
+        );
     }
-    if (form.elements.phone.value) {
-      form.elements.phone.value = formatPhone(form.elements.phone.value);
-    }
-  }
 
-  // 2. Função de carregamento via GET por ID
-  async function restore() {
-    if (!funcionarioId) {
-      if (status) status.textContent = 'Modo de cadastro (Nenhum ID informado).';
-      return;
+    if (d.length === 10) {
+        return d.replace(
+            /(\d{2})(\d{4})(\d{4})/,
+            '($1) $2-$3'
+        );
     }
 
-    const controls = [...form.elements];
-    controls.forEach(control => control.disabled = true);
-    if (status) status.textContent = 'Carregando dados do funcionário...';
+    return valor;
+}
+
+// =====================================================
+// MÁSCARAS
+// =====================================================
+
+cpfInput.addEventListener('input', () => {
+    const d = digits(cpfInput.value).slice(0, 11);
+
+    let valor = d;
+
+    if (d.length > 9) {
+        valor = d.replace(
+            /(\d{3})(\d{3})(\d{3})(\d{1,2})/,
+            '$1.$2.$3-$4'
+        );
+    } else if (d.length > 6) {
+        valor = d.replace(
+            /(\d{3})(\d{3})(\d{1,3})/,
+            '$1.$2.$3'
+        );
+    } else if (d.length > 3) {
+        valor = d.replace(
+            /(\d{3})(\d{1,3})/,
+            '$1.$2'
+        );
+    }
+
+    cpfInput.value = valor;
+    cpfError.textContent = '';
+    cpfInput.setCustomValidity('');
+});
+
+const telefoneInput = document.getElementById('phone');
+
+telefoneInput.addEventListener('input', () => {
+    let d = digits(telefoneInput.value).slice(0, 11);
+
+    if (d.length > 2) {
+        d = d.replace(/^(\d{2})(\d)/, '($1) $2');
+    }
+
+    if (digits(d).length === 11) {
+        d = d.replace(/(\d{5})(\d{4})$/, '$1-$2');
+    } else if (digits(d).length === 10) {
+        d = d.replace(/(\d{4})(\d{4})$/, '$1-$2');
+    }
+
+    telefoneInput.value = d;
+});
+
+// =====================================================
+// PREENCHIMENTO DOS CAMPOS
+// =====================================================
+
+function definirValor(id, valor) {
+    document.getElementById(id).value = valor ?? '';
+}
+
+function preencherFormulario(funcionario) {
+
+    definirValor('name', funcionario.nome);
+
+    definirValor(
+        'cpf',
+        funcionario.cpf ? formatarCPF(funcionario.cpf) : ''
+    );
+
+    definirValor(
+        'salario',
+        funcionario.salario !== null &&
+        funcionario.salario !== undefined
+            ? Number(funcionario.salario).toFixed(2)
+            : ''
+    );
+
+    definirValor('funcao', funcionario.funcao);
+
+    definirValor('email', funcionario.email);
+
+    definirValor(
+        'phone',
+        funcionario.telefone
+            ? formatarTelefone(funcionario.telefone)
+            : ''
+    );
+}
+
+// =====================================================
+// BLOQUEIO DO FORMULÁRIO
+// =====================================================
+
+function bloquearFormulario(mensagem) {
+
+    saveStatus.textContent = mensagem;
+
+    saveButton.disabled = true;
+
+    form.querySelectorAll('input, select, button').forEach(campo => {
+        campo.disabled = true;
+    });
+}
+
+// =====================================================
+// CARREGAMENTO DOS DADOS DO FUNCIONÁRIO
+// =====================================================
+
+async function carregarFuncionario() {
+
+    if (!idFuncionario || !/^\d+$/.test(idFuncionario)) {
+
+        bloquearFormulario(
+            'Funcionário não informado. Volte à listagem e escolha um funcionário.'
+        );
+
+        return;
+    }
+
+    saveButton.disabled = true;
+
+    form.querySelectorAll('input').forEach(campo => {
+        campo.disabled = true;
+    });
+
+    saveStatus.textContent = 'Carregando dados do funcionário...';
 
     try {
-      const response = await fetch(`${API_BASE_URL}/funcionario/${funcionarioId}`);
-      
-      if (!response.ok) {
-        throw new Error('Funcionário não encontrado no banco de dados.');
-      }
 
-      const funcionario = await response.json();
-      
-      preencherFormulario(funcionario);
-      if (status) status.textContent = '';
-    } catch (err) {
-      console.error(err);
-      if (status) status.textContent = 'Erro ao carregar dados do funcionário do servidor.';
-    } finally {
-      controls.forEach(control => control.disabled = false);
+        const resposta = await fetch(
+            `${API}/funcionario/${encodeURIComponent(idFuncionario)}`
+        );
+
+        const funcionario = await resposta.json().catch(() => ({}));
+
+        if (!resposta.ok) {
+            throw new Error(
+                funcionario.erro ||
+                funcionario.mensagem ||
+                'Erro ao carregar funcionário.'
+            );
+        }
+
+        preencherFormulario(funcionario);
+
+        saveStatus.textContent = '';
+
+    } catch (error) {
+
+        console.error('Erro na requisição:', error);
+
+        bloquearFormulario(
+            error.message === 'Failed to fetch'
+                ? 'Não foi possível conectar com o servidor.'
+                : error.message
+        );
+
+        return;
+
     }
-  }
 
-  restore();
-
-  // Funções de formatação e máscaras
- function formatCPF(value) {
-    const digitsOnly = digits(value).slice(0, 11);
-    
-    if (digitsOnly.length <= 3) {
-      return digitsOnly;
-    } else if (digitsOnly.length <= 6) {
-      return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3)}`;
-    } else if (digitsOnly.length <= 9) {
-      return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3, 6)}.${digitsOnly.slice(6)}`;
-    } else {
-      return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3, 6)}.${digitsOnly.slice(6, 9)}-${digitsOnly.slice(9, 11)}`;
-    }
-  }
-
-  function formatPhone(value) {
-    const valueDigits = digits(value).slice(0, 11);
-    return valueDigits
-      .replace(/^(\d{2})(\d)/, '$1 $2')
-      .replace(/(\d{4,5})(\d{4})$/, '$1-$2');
-  }
-
-  // Eventos de máscara em tempo real
- if (form.elements.cpf) {
-    form.elements.cpf.addEventListener('input', event => {
-      event.target.value = formatCPF(event.target.value);
+    form.querySelectorAll('input').forEach(campo => {
+        campo.disabled = false;
     });
-  }
 
-  if (form.elements.phone) {
-    form.elements.phone.addEventListener('input', event => {
-      event.target.value = formatPhone(event.target.value);
-    });
-  }
+    saveButton.disabled = false;
+}
 
-  form.addEventListener('input', () => {
-    dirty = true;
-    if (status) status.textContent = '';
-    const cpfError = document.querySelector('#cpf-error');
-    if (cpfError) cpfError.textContent = '';
-  });
+carregarFuncionario();
 
-  // 3. Submissão do formulário (POST para cadastro ou PUT para edição)
-  form.addEventListener('submit', async event => {
+// =====================================================
+// ENVIO DO FORMULÁRIO
+// =====================================================
+
+form.addEventListener('submit', async (event) => {
+
     event.preventDefault();
 
-    const checks = [
-      ['name', form.elements.name.value.trim().length >= 3, 'Informe o nome completo.'],
-      ['cpf', digits(form.elements.cpf.value).length === 11, 'Informe um CPF válido com 11 dígitos.', '#cpf-error'],
-      ['salario', form.elements.salario.value !== '', 'Informe o salário base.'],
-      ['email', form.elements.email.value.trim() !== '', 'Informe o e-mail.'],
-      ['phone', [10, 11].includes(digits(form.elements.phone.value).length), 'Informe o telefone com DDD.'],
+    const salario = Number(
+        form.elements.salario.value.replace(',', '.')
+    );
+
+    const validacoes = [
+        {
+            campo: form.elements.name,
+            valido: form.elements.name.value.trim().length >= 3,
+            mensagem: 'Informe o nome completo.'
+        },
+        {
+            campo: cpfInput,
+            valido: digits(cpfInput.value).length === 11,
+            mensagem: 'Informe um CPF com 11 dígitos.'
+        },
+        {
+            campo: form.elements.salario,
+            valido: form.elements.salario.value !== '' &&
+                    Number.isFinite(salario) &&
+                    salario >= 0,
+            mensagem: 'Informe um salário válido.'
+        },
+        {
+            campo: form.elements.email,
+            valido: form.elements.email.value.trim() !== '',
+            mensagem: 'Informe o e-mail.'
+        },
+        {
+            campo: telefoneInput,
+            valido: [10, 11].includes(digits(telefoneInput.value).length),
+            mensagem: 'Informe um telefone com DDD.'
+        }
     ];
 
-    for (const [key, valid, message, errorSelector] of checks) {
-      if (!form.elements[key]) continue;
-      form.elements[key].setCustomValidity(valid ? '' : message);
-      if (errorSelector) {
-        const errEl = document.querySelector(errorSelector);
-        if (errEl) errEl.textContent = valid ? '' : message;
-      }
+    for (const item of validacoes) {
+
+        item.campo.setCustomValidity(
+            item.valido ? '' : item.mensagem
+        );
+
+        if (item.campo === cpfInput) {
+            cpfError.textContent = item.valido
+                ? ''
+                : item.mensagem;
+        }
     }
 
-    if (!form.reportValidity()) {
-      return;
+    if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
     }
 
-    const button = form.querySelector('[type=submit]');
-    if (button) button.disabled = true;
-    if (status) status.textContent = funcionarioId ? 'Salvando alterações...' : 'Cadastrando funcionário...';
+    saveButton.disabled = true;
 
-    // Tratamento robusto do salário: substitui vírgula por ponto e converte para número/string decimal aceita pelo backend
-    const salarioBruto = form.elements.salario.value.trim().replace(',', '.');
+    saveStatus.textContent = 'Salvando alterações...';
 
-    // Payload estruturado para atender rigorosamente à validação do backend
-    const payload = {
-      nome: form.elements.name.value.trim(),
-      cpf: digits(form.elements.cpf.value),
-      salario: parseFloat(salarioBruto),
-      funcao: form.elements.funcao.value.trim() || null,
-      email: form.elements.email.value.trim(),
-      telefone: digits(form.elements.phone.value)
+    const dadosFuncionario = {
+
+        nome: form.elements.name.value.trim(),
+
+        cpf: digits(cpfInput.value),
+
+        salario: salario,
+
+        funcao: form.elements.funcao.value.trim() || null,
+
+        email: form.elements.email.value.trim(),
+
+        telefone: digits(telefoneInput.value)
+
     };
 
     try {
-      let response;
 
-      if (funcionarioId) {
-        // --- EDIÇÃO (PUT) ---
-        response = await fetch(`${API_BASE_URL}/funcionario/${funcionarioId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-      } else {
-        // --- CADASTRO (POST) ---
-        response = await fetch(`${API_BASE_URL}/funcionario`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-      }
+        const resposta = await fetch(
+            `${API}/funcionario/${encodeURIComponent(idFuncionario)}`,
+            {
+                method: 'PUT',
 
-      const responseData = await response.json().catch(() => ({}));
+                headers: {
+                    'Content-Type': 'application/json'
+                },
 
-      if (!response.ok) {
-        throw new Error(responseData.erro || responseData.mensagem || 'Erro na operação.');
-      }
+                body: JSON.stringify(dadosFuncionario)
+            }
+        );
 
-      dirty = false;
-      if (status) status.textContent = funcionarioId ? 'Funcionário atualizado com sucesso!' : 'Funcionário cadastrado com sucesso!';
-    } catch (err) {
-      console.error(err);
-      if (status) status.textContent = `Erro ao salvar: ${err.message}`;
+        const resultado = await resposta.json().catch(() => ({}));
+
+        if (!resposta.ok) {
+
+            throw new Error(
+                resultado.erro ||
+                resultado.mensagem ||
+                'Erro ao salvar as alterações do funcionário.'
+            );
+
+        }
+
+        saveStatus.textContent =
+            'Funcionário atualizado com sucesso!';
+
+    } catch (error) {
+
+        console.error('Erro na requisição:', error);
+
+        saveStatus.textContent =
+            error.message === 'Failed to fetch'
+                ? 'Não foi possível conectar com o servidor.'
+                : error.message;
+
     } finally {
-      if (button) button.disabled = false;
+
+        saveButton.disabled = false;
+
     }
-  });
+
 });

@@ -232,10 +232,15 @@ corpoTabela.addEventListener("click", (evento) => {
         return;
     }
 
-    if (acao === "excluir") {
-        const idFuncionario = botao.dataset.idFuncionario;
-        window.location.href = `${ROTA_EXCLUIR_FUNCIONARIO}?id=${idFuncionario}`;
+   if (acao === "editar") {
+    const idFuncionario = botao.dataset.idFuncionario;
+    if (!idFuncionario || idFuncionario === "undefined") {
+        alert("ID do funcionário não encontrado na listagem.");
+        return;
     }
+    window.location.href = `${ROTA_EDITAR_FUNCIONARIO}?id=${encodeURIComponent(idFuncionario)}`;
+    return;
+}
 });
 
 paginacao.addEventListener("click", (evento) => {
