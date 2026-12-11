@@ -382,3 +382,17 @@ dialog::backdrop {
   font-size: 13px;
   margin: 0;
 }
+
+.form-section-title {
+  grid-column: 1 / -1;
+  margin-top: 15px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #444;
+}
+
+.form-section-title h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #fff;
+}
