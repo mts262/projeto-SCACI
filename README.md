@@ -39,7 +39,7 @@ O projeto teve início no **4º semestre**, desenvolvido nas disciplinas de **Ba
 * `banco-dados/` — modelos, documentação e scripts do banco de dados.
   * `bd-relacional/scripts-sql/` — `script-create.sql` (criação do banco e das tabelas) e `script-insert.sql` (dados de exemplo).
 * `processos-desenvolvimento-software/` — materiais e atividades da disciplina de Processos de Desenvolvimento de Software.
-* `programacao-web-ii/` — aplicação web do projeto.
+* `programacao-web-2/` — aplicação web do projeto.
   * `backend/` — API em Node.js (Express + Prisma). A pasta `uploads/` guarda os documentos enviados pelas telas.
   * `frontend/` — telas em HTML, CSS e JavaScript, com tema e navegação compartilhados na pasta `shared/`.
 
@@ -65,7 +65,7 @@ Os scripts estão em `banco-dados/bd-relacional/scripts-sql/`. Execute, **nesta 
 
 ### 2. Configurar o back-end
 
-Abra o terminal na pasta `programacao-web-ii/backend` e instale as dependências:
+Abra o terminal na pasta `programacao-web-2/backend` e instale as dependências:
 
 ```bash
 npm install
