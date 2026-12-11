@@ -8,6 +8,10 @@
 }
 
 @layer screen {
+  .date-input {
+    position: relative;
+  }
+
   /* Layout do formulário (o shared não define display flex) */
   #buyer-form .form-body {
     display: flex;

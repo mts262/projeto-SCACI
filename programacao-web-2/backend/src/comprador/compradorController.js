@@ -1,7 +1,7 @@
 import prisma from "../database.js";
 import { unlink } from "node:fs/promises";
 
-function validarDadosComprador(corpo) {
+function validarDadosComprador(corpo, prazoOriginal = null) {
     if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) {
         return { erro: "Informe os dados do comprador." };
     }
@@ -77,7 +77,8 @@ function validarDadosComprador(corpo) {
         }
 
         const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-        if (prazo < hoje) {
+
+        if (prazo < hoje && prazo !== prazoOriginal) {
             return { erro: "O prazo de compra não pode ser uma data passada." };
         }
         dados.prazo_compra = data;
@@ -344,18 +345,29 @@ async function editarComprador(req, res) {
             return res.status(400).json({ erro: "O comprovante de renda enviado está vazio." });
         }
 
-        const corpo = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : null;
-        const { dados, erro } = validarDadosComprador(corpo && { ...corpo, id_cliente: String(id) });
-        if (erro) {
-            return res.status(400).json({ erro });
-        }
-
         const compradorExistente = await prisma.comprador.findUnique({
             where: { id_cliente: id },
-            select: { url_comprovante_renda: true }
+            select: {
+                url_comprovante_renda: true,
+                prazo_compra: true
+            }
         });
+
         if (!compradorExistente) {
             return res.status(404).json({ erro: "Comprador não encontrado!" });
+        }
+
+        const corpo = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : null;
+        const prazoOriginal = compradorExistente?.prazo_compra
+            ? compradorExistente.prazo_compra.toISOString().slice(0, 10)
+            : null;
+
+        const { dados, erro } = validarDadosComprador(
+            corpo && { ...corpo, id_cliente: String(id) },
+            prazoOriginal
+        );
+        if (erro) {
+            return res.status(400).json({ erro });
         }
 
         // O cliente associado é fixo: id_cliente não entra nos dados atualizados.

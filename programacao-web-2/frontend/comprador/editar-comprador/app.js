@@ -84,15 +84,18 @@ Object.keys(CAMPOS_DINHEIRO).forEach((id) => {
   });
 });
 
+
 // =====================================================
-// PRAZO DA COMPRA: não aceita data no passado
+// PRAZO DA COMPRA: não aceita nova data no passado
 // =====================================================
 const deadlineInput = document.getElementById('purchaseDeadline');
 const deadlineError = document.getElementById('purchaseDeadline-error');
 
+// Guarda a data que já estava cadastrada
+let prazoOriginal = deadlineInput.value;
+
 function hojeISO() {
   const agora = new Date();
-  // Usa a data local (toISOString usaria UTC e poderia dar o dia errado à noite)
   const ano = agora.getFullYear();
   const mes = String(agora.getMonth() + 1).padStart(2, '0');
   const dia = String(agora.getDate()).padStart(2, '0');
@@ -100,32 +103,36 @@ function hojeISO() {
 }
 
 function calcularErroPrazo() {
-  const valor = deadlineInput.value; // AAAA-MM-DD, ou '' se incompleto
+  const valor = deadlineInput.value;
 
   if (!valor || deadlineInput.type !== 'date') return '';
 
   const ano = Number(valor.split('-')[0]);
 
   if (ano < 1000) return 'Informe o ano com 4 dígitos.';
+
+  // Permite manter a data original, mesmo que esteja no passado
+  if (valor === prazoOriginal) return '';
+
   if (valor < hojeISO()) return 'O prazo não pode ser uma data passada.';
+
   return '';
 }
 
-// mostrar = false: só marca o campo como inválido, sem exibir a mensagem
 function validarPrazo(mostrar = true) {
   const mensagem = calcularErroPrazo();
 
   deadlineInput.setCustomValidity(mensagem);
   deadlineError.textContent = mostrar ? mensagem : '';
+
   return mensagem;
 }
 
-deadlineInput.addEventListener('focus', () => {
-  deadlineInput.min = hojeISO();
-});
+
 deadlineInput.addEventListener('input', () => validarPrazo(false));
 deadlineInput.addEventListener('change', () => validarPrazo(false));
 deadlineInput.addEventListener('blur', () => validarPrazo(true));
+
 
 // =====================================================
 // ÁREA MÍNIMA (m²): números com até 2 casas decimais
@@ -309,6 +316,10 @@ async function carregarComprador() {
       deadlineInput.type = 'date';
       deadlineInput.value = String(comprador.prazo_compra).slice(0, 10);
     }
+
+    // Guarda a data original após carregar os dados do comprador
+    prazoOriginal = deadlineInput.value;
+    validarPrazo(false);
 
     if (comprador.url_comprovante_renda) {
       fileName.textContent =

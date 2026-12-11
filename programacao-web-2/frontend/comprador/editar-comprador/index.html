@@ -44,6 +44,7 @@
             
             <!-- O cliente do comprador não pode ser trocado na edição -->
             <div class="field">
+              <label for="client">Cliente Comprador</label>
               <input
                 id="client"
                 name="clientSearch"
@@ -57,29 +58,35 @@
             </div>
 
             <div class="field">
+              <label for="income">Renda Mensal</label>
               <input id="income" name="income" placeholder="Renda Mensal" inputmode="numeric" required aria-describedby="income-error">
               <span class="error" id="income-error"></span>
             </div>
 
             <div class="field">
+              <label for="occupation">Profissão</label>
               <input id="occupation" name="occupation" placeholder="Profissão" maxlength="50">
             </div>
 
             <div class="field">
+              <label for="desiredPropertyType">Tipo de Imóvel Desejado</label>
               <input id="desiredPropertyType" name="desiredPropertyType" placeholder="Tipo de Imóvel Desejado" maxlength="50">
             </div>
 
             <div class="field">
+              <label for="minValue">Valor Mínimo</label>
               <input id="minValue" name="minValue" placeholder="Valor Mínimo" inputmode="numeric" aria-describedby="minValue-error">
               <span class="error" id="minValue-error"></span>
             </div>
 
             <div class="field">
+              <label for="maxValue">Valor Máximo</label>
               <input id="maxValue" name="maxValue" placeholder="Valor Máximo" inputmode="numeric" aria-describedby="maxValue-error">
               <span class="error" id="maxValue-error"></span>
             </div>
 
             <div class="field date-field">
+              <label for="purchaseDeadline">Prazo da Compra</label>
               <span class="calendar-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
               </span>
@@ -88,19 +95,23 @@
             </div>
 
             <div class="field">
+              <label for="desiredDescription">Descrição Desejada</label>
               <input id="desiredDescription" name="desiredDescription" placeholder="Descrição Desejada" maxlength="255">
             </div>
 
             <div class="field">
+              <label for="minArea">Área Mínima Desejada</label>
               <input id="minArea" name="minArea" placeholder="Área Mínima Desejada" inputmode="decimal" aria-describedby="minArea-error">
               <span class="error" id="minArea-error"></span>
             </div>
 
             <div class="field">
+              <label for="desiredLocation">Localização Desejada</label>
               <input id="desiredLocation" name="desiredLocation" placeholder="Localização Desejada" maxlength="100">
             </div>
 
             <div class="field">
+              <label for="paymentType">Tipo de Pagamento</label>
               <select id="paymentType" name="paymentType" required>
                 <option value="" disabled selected hidden>Tipo de pagamento...</option>
                 <option value="a_vista">À Vista</option>
@@ -109,6 +120,7 @@
             </div>
 
             <div class="field">
+              <label for="proofLink">Comprovante de Renda</label>
               <div class="upload" id="drop-zone">
                 <span id="file-name">Comprovante de Renda, clique para fazer upload ou arraste o arquivo aqui (PDF, PNG, JPG)</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
